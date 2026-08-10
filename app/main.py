@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from config import Config
 from mail import MailClient
+from formatter import AlertFormatter
 from opensearch import OpenSearchClient
 from policy import NotificationPolicy
 
@@ -19,6 +20,7 @@ def main():
 
     client = OpenSearchClient(config)
     mail = MailClient(config)
+    formatter = AlertFormatter()
 
     policy = NotificationPolicy(
         rules=config.notifications.get("rules", []),
@@ -41,34 +43,9 @@ def main():
         if not policy.should_notify(alert):
             continue
 
-        source = alert["_source"]
+        formatter.print_summary(alert)
 
-        rule = source.get("rule", {})
-        agent = source.get("agent", {})
-        syscheck = source.get("syscheck", {})
-
-        print("=" * 60)
-
-        print(f"Timestamp : {source.get('timestamp')}")
-        print(f"Rule      : {rule.get('id')}")
-        print(f"Descrição : {rule.get('description')}")
-        print(f"Agente    : {agent.get('name')}")
-
-        if syscheck:
-            print(f"Arquivo   : {syscheck.get('path')}")
-
-        subject = f"Wazuh Alert - Rule {rule.get('id')}"
-
-        body = f"""
-Timestamp : {source.get('timestamp')}
-
-Rule      : {rule.get('id')}
-Descrição : {rule.get('description')}
-
-Agente    : {agent.get('name')}
-
-Arquivo   : {syscheck.get('path')}
-"""
+        subject, body = formatter.format(alert)
 
         mail.send(subject, body)
 
