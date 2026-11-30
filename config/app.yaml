@@ -14,6 +14,7 @@ notifications:
 
   critical_paths:
     - "C:\\Users\\Karl\\Documents\\TesteWazuh"
+    - "/home/samba1/.local/share/containers/storage/volumes/shares/_data/FINANCEIRO/_TESTE_WAZUH"
 
 smtp:
   enabled: true
