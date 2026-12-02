@@ -40,6 +40,7 @@ def main():
     print()
     print(f"{len(alerts)} alertas encontrados")
 
+    # Distribuição dos IDs das regras
     rule_counts = Counter(
         str(
             alert.get("_source", {})
@@ -70,6 +71,27 @@ def main():
         department, reason = policy.evaluate(alert)
         stats[reason] += 1
 
+        # Diagnóstico de alertas sem departamento compatível
+        if reason == "unmatched":
+
+            source = alert.get("_source", {})
+            rule = source.get("rule", {})
+            agent = source.get("agent", {})
+            syscheck = source.get("syscheck", {})
+
+            print("\n" + "=" * 60)
+            print("ALERTA SEM ROTA")
+            print("=" * 60)
+
+            print(f"Regra ID       : {rule.get('id')}")
+            print(f"Descrição      : {rule.get('description')}")
+            print(f"Agente ID      : {agent.get('id')}")
+            print(f"Agente nome    : {agent.get('name')}")
+            print(f"Evento FIM     : {syscheck.get('event')}")
+            print(f"Caminho        : {syscheck.get('path')}")
+
+            print("=" * 60)
+
         if not department:
             continue
 
@@ -94,12 +116,12 @@ def main():
 
     print()
     print("Resumo do processamento:")
-    print(f"Descartados por regra         : {stats['rule']}")
-    print(f"Descartados por dados ausentes: {stats['missing_data']}")
-    print(f"Ignorados por padrão          : {stats['ignored']}")
-    print(f"Sem departamento compatível   : {stats['unmatched']}")
-    print(f"Alertas roteados              : {stats['matched']}")
-    print(f"Notificações enviadas         : {stats['sent']}")
+    print(f"Descartados por regra          : {stats['rule']}")
+    print(f"Descartados por dados ausentes : {stats['missing_data']}")
+    print(f"Ignorados por padrão           : {stats['ignored']}")
+    print(f"Sem departamento compatível    : {stats['unmatched']}")
+    print(f"Alertas roteados               : {stats['matched']}")
+    print(f"Notificações enviadas          : {stats['sent']}")
 
     print()
     print("Finalizado com sucesso.")
