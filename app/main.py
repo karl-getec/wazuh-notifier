@@ -1,3 +1,4 @@
+
 from datetime import datetime, timedelta, timezone
 
 from config import Config
@@ -24,7 +25,7 @@ def main():
 
     policy = NotificationPolicy(
         rules=config.notifications.get("rules", []),
-        critical_paths=config.notifications.get("critical_paths", [])
+        clients=config.notifications.get("clients", [])
     )
 
     timestamp = (
@@ -38,18 +39,40 @@ def main():
     print(f"{len(alerts)} alertas encontrados")
     print()
 
+    notifications_sent = 0
+
     for alert in alerts:
 
-        if not policy.should_notify(alert):
+        department = policy.get_department(alert)
+
+        if not department:
             continue
+
+        print(
+            f"Cliente    : {department['client']}"
+        )
+        print(
+            f"Departamento: {department['department']}"
+        )
 
         formatter.print_summary(alert)
 
         subject, body = formatter.format(alert)
 
-        mail.send(subject, body)
+        body += (
+            f"\n\nCliente: {department['client']}"
+            f"\nDepartamento: {department['department']}"
+        )
+
+        if mail.send(
+            subject,
+            body,
+            department["recipients"]
+        ):
+            notifications_sent += 1
 
     print()
+    print(f"Notificações enviadas: {notifications_sent}")
     print("Finalizado com sucesso.")
 
 
