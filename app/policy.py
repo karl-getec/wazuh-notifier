@@ -1,7 +1,6 @@
 
 from fnmatch import fnmatch
 from pathlib import PurePosixPath
-from datetime import datetime
 
 
 class NotificationPolicy:
@@ -12,10 +11,8 @@ class NotificationPolicy:
         clients: list[dict],
         ignore_patterns: list[str] | None = None
     ):
-
         self.rules = {int(rule) for rule in rules}
         self.clients = clients or []
-
         self.ignore_patterns = [
             pattern.casefold()
             for pattern in (ignore_patterns or [])
@@ -40,14 +37,12 @@ class NotificationPolicy:
             for pattern in self.ignore_patterns
         )
 
-    def get_department(self, alert: dict) -> dict | None:
-
+    def evaluate(self, alert: dict) -> tuple[dict | None, str]:
         source = alert.get("_source", {})
-
         rule_id = int(source.get("rule", {}).get("id", 0))
 
         if not self.rules or rule_id not in self.rules:
-            return None
+            return None, "rule"
 
         agent_id = str(
             source.get("agent", {}).get("id", "")
@@ -58,18 +53,15 @@ class NotificationPolicy:
         )
 
         if not agent_id or not alert_path:
-            return None
+            return None, "missing_data"
 
-        # Ignora arquivos temporários antes do roteamento.
         if self.is_ignored(alert_path):
-            return None
+            return None, "ignored"
 
         matches = []
 
         for client in self.clients:
-
             for department in client.get("departments", []):
-
                 agents = {
                     str(agent).strip()
                     for agent in department.get("agents", [])
@@ -79,7 +71,6 @@ class NotificationPolicy:
                     continue
 
                 for configured_path in department.get("paths", []):
-
                     base_path = self.normalize_path(configured_path)
 
                     if not base_path:
@@ -101,7 +92,14 @@ class NotificationPolicy:
                 f"agente={agent_id}, caminho={alert_path}"
             )
 
-        return matches[0] if matches else None
+        if not matches:
+            return None, "unmatched"
+
+        return matches[0], "matched"
+
+    def get_department(self, alert: dict) -> dict | None:
+        department, _ = self.evaluate(alert)
+        return department
 
     def should_notify(self, alert: dict) -> bool:
         return self.get_department(alert) is not None

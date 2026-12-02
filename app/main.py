@@ -25,7 +25,8 @@ def main():
 
     policy = NotificationPolicy(
         rules=config.notifications.get("rules", []),
-        clients=config.notifications.get("clients", [])
+        clients=config.notifications.get("clients", []),
+        ignore_patterns=config.notifications.get("ignore_patterns", [])
     )
 
     timestamp = (
@@ -39,17 +40,25 @@ def main():
     print(f"{len(alerts)} alertas encontrados")
     print()
 
-    notifications_sent = 0
+    stats = {
+        "rule": 0,
+        "missing_data": 0,
+        "ignored": 0,
+        "unmatched": 0,
+        "matched": 0,
+        "sent": 0
+    }
 
     for alert in alerts:
 
-        department = policy.get_department(alert)
+        department, reason = policy.evaluate(alert)
+        stats[reason] += 1
 
         if not department:
             continue
 
         print(
-            f"Cliente    : {department['client']}"
+            f"Cliente     : {department['client']}"
         )
         print(
             f"Departamento: {department['department']}"
@@ -69,10 +78,18 @@ def main():
             body,
             department["recipients"]
         ):
-            notifications_sent += 1
+            stats["sent"] += 1
 
     print()
-    print(f"Notificações enviadas: {notifications_sent}")
+    print("Resumo do processamento:")
+    print(f"Descartados por regra       : {stats['rule']}")
+    print(f"Descartados por dados ausentes: {stats['missing_data']}")
+    print(f"Ignorados por padrão        : {stats['ignored']}")
+    print(f"Sem departamento compatível : {stats['unmatched']}")
+    print(f"Alertas roteados            : {stats['matched']}")
+    print(f"Notificações enviadas       : {stats['sent']}")
+
+    print()
     print("Finalizado com sucesso.")
 
 
