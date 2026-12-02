@@ -1,4 +1,5 @@
 
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from config import Config
@@ -38,6 +39,21 @@ def main():
 
     print()
     print(f"{len(alerts)} alertas encontrados")
+
+    rule_counts = Counter(
+        str(
+            alert.get("_source", {})
+            .get("rule", {})
+            .get("id", "SEM_ID")
+        )
+        for alert in alerts
+    )
+
+    print("\nDistribuição dos IDs das regras:")
+
+    for rule_id, count in rule_counts.most_common(20):
+        print(f"Regra {rule_id}: {count} alertas")
+
     print()
 
     stats = {
@@ -57,12 +73,8 @@ def main():
         if not department:
             continue
 
-        print(
-            f"Cliente     : {department['client']}"
-        )
-        print(
-            f"Departamento: {department['department']}"
-        )
+        print(f"Cliente     : {department['client']}")
+        print(f"Departamento: {department['department']}")
 
         formatter.print_summary(alert)
 
@@ -82,12 +94,12 @@ def main():
 
     print()
     print("Resumo do processamento:")
-    print(f"Descartados por regra       : {stats['rule']}")
+    print(f"Descartados por regra         : {stats['rule']}")
     print(f"Descartados por dados ausentes: {stats['missing_data']}")
-    print(f"Ignorados por padrão        : {stats['ignored']}")
-    print(f"Sem departamento compatível : {stats['unmatched']}")
-    print(f"Alertas roteados            : {stats['matched']}")
-    print(f"Notificações enviadas       : {stats['sent']}")
+    print(f"Ignorados por padrão          : {stats['ignored']}")
+    print(f"Sem departamento compatível   : {stats['unmatched']}")
+    print(f"Alertas roteados              : {stats['matched']}")
+    print(f"Notificações enviadas         : {stats['sent']}")
 
     print()
     print("Finalizado com sucesso.")
