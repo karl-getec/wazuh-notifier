@@ -1,24 +1,58 @@
 
+from fnmatch import fnmatch
+from pathlib import PurePosixPath
+from datetime import datetime
+
+
 class NotificationPolicy:
 
-    def __init__(self, rules: list[int], clients: list[dict]):
+    def __init__(
+        self,
+        rules: list[int],
+        clients: list[dict],
+        ignore_patterns: list[str] | None = None
+    ):
 
         self.rules = {int(rule) for rule in rules}
         self.clients = clients or []
 
+        self.ignore_patterns = [
+            pattern.casefold()
+            for pattern in (ignore_patterns or [])
+        ]
+
     @staticmethod
     def normalize_path(path: str) -> str:
-        return str(path or "").replace("\\", "/").rstrip("/").casefold()
+        return (
+            str(path or "")
+            .replace("\\", "/")
+            .rstrip("/")
+            .casefold()
+        )
+
+    def is_ignored(self, path: str) -> bool:
+        filename = PurePosixPath(
+            self.normalize_path(path)
+        ).name
+
+        return any(
+            fnmatch(filename, pattern)
+            for pattern in self.ignore_patterns
+        )
 
     def get_department(self, alert: dict) -> dict | None:
+
         source = alert.get("_source", {})
 
         rule_id = int(source.get("rule", {}).get("id", 0))
 
-        if self.rules and rule_id not in self.rules:
+        if not self.rules or rule_id not in self.rules:
             return None
 
-        agent_id = str(source.get("agent", {}).get("id", "")).strip()
+        agent_id = str(
+            source.get("agent", {}).get("id", "")
+        ).strip()
+
         alert_path = self.normalize_path(
             source.get("syscheck", {}).get("path", "")
         )
@@ -26,9 +60,14 @@ class NotificationPolicy:
         if not agent_id or not alert_path:
             return None
 
+        # Ignora arquivos temporários antes do roteamento.
+        if self.is_ignored(alert_path):
+            return None
+
         matches = []
 
         for client in self.clients:
+
             for department in client.get("departments", []):
 
                 agents = {
